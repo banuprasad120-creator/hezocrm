@@ -10,7 +10,7 @@ const setupSchema = z.object({
 /** Creates the company for a brand-new signup and makes the caller its admin. */
 export const setupCompany = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => setupSchema.parse(input))
+  .validator((input: unknown) => setupSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
@@ -46,7 +46,7 @@ const agentSchema = z.object({
 /** Company admin creates a calling agent account. */
 export const createAgent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => agentSchema.parse(input))
+  .validator((input: unknown) => agentSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { data: roles, error: roleErr } = await context.supabase
       .from("user_roles")
@@ -93,7 +93,7 @@ const updateAgentPhoneSchema = z.object({
 /** Company admin updates an agent's calling / phone number. */
 export const updateAgentPhone = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => updateAgentPhoneSchema.parse(input))
+  .validator((input: unknown) => updateAgentPhoneSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { data: roles, error: roleErr } = await context.supabase
       .from("user_roles")
@@ -140,7 +140,7 @@ const updateLeadPrioritySchema = z.object({
 
 export const updateLeadPriorityServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => updateLeadPrioritySchema.parse(input))
+  .validator((input: unknown) => updateLeadPrioritySchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: userProfile } = await supabaseAdmin
@@ -172,7 +172,7 @@ export const updateLeadPriorityServerFn = createServerFn({ method: "POST" })
 /** Securely creates a lead for admins or agents, bypassing client RLS */
 export const createLeadServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => createLeadSchema.parse(input))
+  .validator((input: unknown) => createLeadSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
@@ -349,7 +349,7 @@ export const createInterestedCandidateServerFn = createServerFn({
   method: "POST",
 })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     createInterestedCandidateSchema.parse(input)
   )
   .handler(async ({ data, context }) => {
@@ -488,7 +488,7 @@ const trashLeadSchema = z.object({
 /** Moves a lead to Trash (Out of Service) and logs call history */
 export const trashLeadServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => trashLeadSchema.parse(input))
+  .validator((input: unknown) => trashLeadSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { serializeTrashData } = await import("@/lib/trash");
@@ -554,7 +554,7 @@ const restoreLeadSchema = z.object({
 /** Restores a lead from Trash back into active queue */
 export const restoreLeadServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => restoreLeadSchema.parse(input))
+  .validator((input: unknown) => restoreLeadSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { serializeTrashData, parseTrashData } = await import("@/lib/trash");
@@ -601,7 +601,7 @@ const permanentDeleteLeadSchema = z.object({
 /** Permanently deletes a lead and all associated records (Admins only) */
 export const permanentDeleteLeadServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => permanentDeleteLeadSchema.parse(input))
+  .validator((input: unknown) => permanentDeleteLeadSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
@@ -638,7 +638,7 @@ const bulkPermanentDeleteLeadsSchema = z.object({
 /** Permanently deletes multiple leads and all associated records (Admins only) */
 export const bulkPermanentDeleteLeadsServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => bulkPermanentDeleteLeadsSchema.parse(input))
+  .validator((input: unknown) => bulkPermanentDeleteLeadsSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
@@ -674,7 +674,7 @@ const deleteFolderSchema = z.object({
 /** Permanently deletes all leads in a specific date folder for the company (Admins only) */
 export const deleteFolderServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => deleteFolderSchema.parse(input))
+  .validator((input: unknown) => deleteFolderSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
@@ -785,7 +785,7 @@ export const updateInterestedCandidateDocumentsServerFn = createServerFn({
   method: "POST",
 })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     updateInterestedCandidateDocumentsSchema.parse(input)
   )
   .handler(async ({ data, context }) => {
@@ -939,7 +939,7 @@ export const updateInterestedCandidateServerFn = createServerFn({
   method: "POST",
 })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     updateInterestedCandidateSchema.parse(input)
   )
   .handler(async ({ data, context }) => {

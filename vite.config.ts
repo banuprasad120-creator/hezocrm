@@ -4,14 +4,19 @@ import tailwindcss from "@tailwindcss/vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import netlify from "@netlify/vite-plugin-tanstack-start";
+import { nitro } from "nitro/vite";
+
+const isVercel = Boolean(process.env.VERCEL);
 
 export default defineConfig({
   plugins: [
-    netlify({
-      dev: {
-        edgeFunctions: { enabled: false },
-      },
-    }),
+    isVercel
+      ? nitro()
+      : netlify({
+          dev: {
+            edgeFunctions: { enabled: false },
+          },
+        }),
     tanstackStart({
       server: { entry: "server" },
     }),

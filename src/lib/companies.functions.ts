@@ -83,7 +83,7 @@ const createCompanySchema = z.object({
 /** Super admin creates a new tenant company plus its first company admin. */
 export const createCompany = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => createCompanySchema.parse(input))
+  .validator((input: unknown) => createCompanySchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -123,7 +123,7 @@ const companyAgentSchema = z.object({
 /** Super admin adds a calling agent to any company. */
 export const createCompanyAgent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => companyAgentSchema.parse(input))
+  .validator((input: unknown) => companyAgentSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -157,7 +157,7 @@ const statusSchema = z.object({
 /** Super admin activates or suspends a company. */
 export const setCompanyStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => statusSchema.parse(input))
+  .validator((input: unknown) => statusSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -175,7 +175,7 @@ const agentActiveSchema = z.object({
 /** Super admin enables or disables an agent account. */
 export const setAgentActive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => agentActiveSchema.parse(input))
+  .validator((input: unknown) => agentActiveSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
