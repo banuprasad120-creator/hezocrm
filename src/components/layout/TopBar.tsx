@@ -47,6 +47,8 @@ export function TopBar() {
     queryKey: ["topbar-followups", session?.userId],
     enabled: Boolean(session?.userId) && isAgent,
     refetchInterval: 30000,
+    refetchIntervalInBackground: false,
+    staleTime: 25000,
     queryFn: async () => {
       if (!isAgent) return [];
       const query = supabase

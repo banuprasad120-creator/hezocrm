@@ -80,6 +80,7 @@ export function FollowUpAlarmManager() {
     queryKey: ["follow-up-alarms", userId, session?.companyId],
     enabled: Boolean(userId),
     refetchInterval: 60000, // Recheck every 60 seconds
+    refetchIntervalInBackground: false,
     staleTime: 45000,
     queryFn: async () => {
       if (!userId) return [];

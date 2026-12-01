@@ -68,6 +68,8 @@ export function useAgents(companyId: string | null | undefined, enabled = true) 
   return useQuery({
     queryKey: ["agents", companyId],
     enabled: Boolean(companyId) && enabled,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     queryFn: async () => {
       try {
         const { data: roleRows, error } = await supabase

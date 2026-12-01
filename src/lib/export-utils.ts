@@ -1,13 +1,12 @@
-import * as XLSX from "xlsx";
-
 /**
  * Download an Excel workbook (.xlsx) from an array of JSON objects
  */
-export function exportToExcel<T extends Record<string, unknown>>(
+export async function exportToExcel<T extends Record<string, unknown>>(
   data: T[],
   filename: string,
   sheetName = "Sheet1"
 ) {
+  const XLSX = await import("xlsx");
   const ws = XLSX.utils.json_to_sheet(data);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));

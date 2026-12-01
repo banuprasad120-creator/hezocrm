@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
@@ -34,7 +34,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LeadStatusBadge } from "@/components/crm/LeadStatusBadge";
-import { ImportLeadsWizard } from "@/components/crm/ImportLeadsWizard";
 import { AutoAssignControls } from "@/components/crm/AutoAssignControls";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgents, useCrmSession } from "@/hooks/use-crm-session";
@@ -42,6 +41,10 @@ import { CONTACTED_STATUSES, LEAD_STATUSES, LOAN_TYPES, formatDateTime, inr, tod
 import { cn } from "@/lib/utils";
 import { exportToExcel, exportToCsv } from "@/lib/export-utils";
 import { LeadTakingDashboard } from "@/components/crm/LeadTakingDashboard";
+
+const ImportLeadsWizard = lazy(() =>
+  import("@/components/crm/ImportLeadsWizard").then((m) => ({ default: m.ImportLeadsWizard })),
+);
 
 export const Route = createFileRoute("/_app/monitoring")({
   head: () => ({
@@ -106,13 +109,14 @@ function Monitoring() {
 
   const { data: agents = [] } = useAgents(companyId, isAdmin);
 
-  // 1. Fetch full call records for precise date-based calling calculation
+  // 1. Fetch call records scoped to selected date (1 fast indexed query instead of downloading all 14k+ rows)
   const { data: calls = [], refetch: refetchCalls } = useQuery({
-    queryKey: ["monitor-calls-history", companyId],
+    queryKey: ["monitor-calls-history", companyId, date, allDates],
     enabled: Boolean(companyId) && isAdmin,
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
-      const out: {
+      type CallRow = {
         id: string;
         employee_id: string;
         call_result: string;
@@ -120,18 +124,20 @@ function Monitoring() {
         status: string;
         lead_id: string;
         called_at: string;
-      }[] = [];
-      const size = 1000;
-      for (let from = 0; ; from += size) {
-        const { data, error } = await supabase.from("call_history")
-          .select("id, employee_id, call_result, customer_response, status, lead_id, called_at")
-          .eq("company_id", companyId!)
-          .order("called_at", { ascending: false }).range(from, from + size - 1);
-        if (error) throw error;
-        out.push(...((data ?? []) as typeof out));
-        if (!data || data.length < size) break;
+      };
+      let q = supabase
+        .from("call_history")
+        .select("id, employee_id, call_result, customer_response, status, lead_id, called_at")
+        .eq("company_id", companyId!)
+        .order("called_at", { ascending: false });
+
+      if (!allDates) {
+        q = q.gte("called_at", `${date}T00:00:00.000Z`).lte("called_at", `${date}T23:59:59.999Z`);
       }
-      return out;
+
+      const { data, error } = await q.limit(2000);
+      if (error) throw error;
+      return (data ?? []) as CallRow[];
     },
   });
 
@@ -183,7 +189,8 @@ function Monitoring() {
   const { data: leadStats = [], refetch: refetchLeads } = useQuery({
     queryKey: ["monitor-lead-stats", companyId, date, allDates, calledLeadIdsOnDate.length],
     enabled: Boolean(companyId) && isAdmin,
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       let query = supabase.from("leads").select("id, status, assigned_to, loan_type, folder_date, last_call_at")
         .eq("company_id", companyId!);
@@ -207,7 +214,8 @@ function Monitoring() {
   const { data: recent = [], refetch: refetchRecent } = useQuery({
     queryKey: ["monitor-recent", companyId, date, allDates, agentFilter, statusFilter, typeFilter, calledLeadIdsOnDate.length],
     enabled: Boolean(companyId) && isAdmin,
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       let query = supabase.from("leads").select("*").eq("company_id", companyId!);
       if (!allDates) {
@@ -897,17 +905,21 @@ function Monitoring() {
       )}
 
       {/* ── Import / Create Date Folder Wizard ── */}
-      <ImportLeadsWizard
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        companyId={companyId}
-        userId={session?.userId ?? null}
-        folderDate={date}
-        onViewImported={() => {
-          handleManualRefresh();
-          qc.invalidateQueries({ queryKey: ["monitor-folders"] });
-        }}
-      />
+      {importOpen && (
+        <Suspense fallback={null}>
+          <ImportLeadsWizard
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            companyId={companyId}
+            userId={session?.userId ?? null}
+            folderDate={date}
+            onViewImported={() => {
+              handleManualRefresh();
+              qc.invalidateQueries({ queryKey: ["monitor-folders"] });
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

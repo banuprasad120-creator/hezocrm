@@ -184,7 +184,8 @@ function AttendancePage() {
   const { data: today = null } = useQuery({
     queryKey: ["attendance-today", userId, todayStr],
     enabled: Boolean(userId),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("attendance")
@@ -230,7 +231,8 @@ function AttendancePage() {
   const { data: team = [], isLoading: teamLoading } = useQuery({
     queryKey: ["attendance-team", companyId, teamDate],
     enabled: Boolean(companyId) && isAdmin,
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       /* eslint-disable @typescript-eslint/no-explicit-any */
       const { data, error } = await (supabase.rpc as any)("get_team_attendance_by_date", {

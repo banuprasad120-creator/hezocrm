@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import { LOAN_TYPES } from "@/lib/crm";
 
 export type HezoField =
@@ -79,9 +78,12 @@ function text(raw: unknown): string {
 function toDate(raw: unknown): string | null {
   if (raw === null || raw === undefined || raw === "") return null;
   if (typeof raw === "number") {
-    const d = XLSX.SSF.parse_date_code(raw);
-    if (!d) return null;
-    return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+    if (!Number.isFinite(raw) || raw <= 0) return null;
+    const adjusted = raw < 60 ? raw + 1 : raw;
+    const ms = Date.UTC(1899, 11, 30) + Math.floor(adjusted) * 86400000;
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toISOString().slice(0, 10);
   }
   const s = String(raw).trim();
   const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
@@ -93,7 +95,7 @@ function toDate(raw: unknown): string | null {
 export type ParsedSheet = { headers: string[]; rows: unknown[][]; fileName: string };
 
 export async function parseSpreadsheet(file: File): Promise<ParsedSheet> {
-  const buf = await file.arrayBuffer();
+  const [XLSX, buf] = await Promise.all([import("xlsx"), file.arrayBuffer()]);
   const wb = XLSX.read(buf, { type: "array", cellDates: false });
   const sheetName = wb.SheetNames[0];
   if (!sheetName) throw new Error("The file has no sheets");
@@ -362,7 +364,8 @@ export function summarize(rows: ValidatedRow[]): ValidationSummary {
 }
 
 
-export function downloadSampleFile() {
+export async function downloadSampleFile() {
+  const XLSX = await import("xlsx");
   const rows = [
     SAMPLE_HEADERS,
     ["Ravi Kumar", "9876543210", "9812345678", "Andheri East", "Mumbai", "Maharashtra", "Salaried", "Infosys Ltd", 65000, 500000, "Personal Loan", "Facebook", "Wants quick disbursal", "ravi@example.com", "1990-04-12", "ABCDE1234F", "400069"],
@@ -375,7 +378,8 @@ export function downloadSampleFile() {
   XLSX.writeFile(wb, "hezo-crm-sample-leads.xlsx");
 }
 
-export function downloadErrorReport(rows: ValidatedRow[], fileName: string) {
+export async function downloadErrorReport(rows: ValidatedRow[], fileName: string) {
+  const XLSX = await import("xlsx");
   const failed = rows.filter((r) => r.errors.length > 0 || r.duplicateInFile || r.duplicateExisting);
   const aoa: (string | number)[][] = [["Row Number", "Customer Name", "Mobile Number", "Rejection Reason", "Status", "Existing CRM Details"]];
   for (const r of failed) {

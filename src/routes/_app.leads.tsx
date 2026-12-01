@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Download, FileSpreadsheet, Inbox, Loader2, MessageCircle, Phone, Search, Trash2, Upload, Users2, Eye,
@@ -14,8 +14,11 @@ import { StatCard } from "@/components/common/StatCard";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LeadStatusBadge } from "@/components/crm/LeadStatusBadge";
-import { ImportLeadsWizard } from "@/components/crm/ImportLeadsWizard";
 import { CreateLeadDialog } from "@/components/crm/CreateLeadDialog";
+
+const ImportLeadsWizard = lazy(() =>
+  import("@/components/crm/ImportLeadsWizard").then((m) => ({ default: m.ImportLeadsWizard })),
+);
 import { QuickFollowUpDialog } from "@/components/crm/QuickFollowUpDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgents, useCrmSession } from "@/hooks/use-crm-session";
@@ -72,22 +75,27 @@ function LeadsPage() {
     return () => window.clearTimeout(id);
   }, [q]);
 
-  // Live Realtime listener: immediately updates the table whenever any lead changes
+  // Live Realtime listener (debounced so bulk operations trigger 1 refresh instead of dozens)
   useEffect(() => {
     if (!companyId) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
       .channel(`leads-live-${companyId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` },
         () => {
-          qc.invalidateQueries({ queryKey: ["all-leads"] });
-          qc.invalidateQueries({ queryKey: ["all-leads-stats"] });
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => {
+            qc.invalidateQueries({ queryKey: ["all-leads"] });
+            qc.invalidateQueries({ queryKey: ["all-leads-stats"] });
+          }, 800);
         }
       )
       .subscribe();
 
     return () => {
+      if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
   }, [companyId, qc]);
@@ -744,17 +752,21 @@ function LeadsPage() {
         )}
       </div>
 
-      <ImportLeadsWizard
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        companyId={companyId}
-        userId={session?.userId ?? null}
-        folderDate={todayISO()}
-        onViewImported={() => {
-          qc.invalidateQueries({ queryKey: ["all-leads"] });
-          qc.invalidateQueries({ queryKey: ["all-leads-stats"] });
-        }}
-      />
+      {importOpen && (
+        <Suspense fallback={null}>
+          <ImportLeadsWizard
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            companyId={companyId}
+            userId={session?.userId ?? null}
+            folderDate={todayISO()}
+            onViewImported={() => {
+              qc.invalidateQueries({ queryKey: ["all-leads"] });
+              qc.invalidateQueries({ queryKey: ["all-leads-stats"] });
+            }}
+          />
+        </Suspense>
+      )}
 
       <CreateLeadDialog
         open={createLeadOpen}

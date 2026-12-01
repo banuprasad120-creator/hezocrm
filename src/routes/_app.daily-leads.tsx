@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, AlertCircle, AlertTriangle, CheckCircle2, Clock, Download, FileSpreadsheet, Flame, FolderPlus, History, Inbox, Layers, Loader2,
@@ -14,9 +14,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LeadStatusBadge } from "@/components/crm/LeadStatusBadge";
-import { ImportLeadsWizard } from "@/components/crm/ImportLeadsWizard";
 import { CreateLeadDialog } from "@/components/crm/CreateLeadDialog";
 import { AddNewDataDialog } from "@/components/crm/AddNewDataDialog";
+
+const ImportLeadsWizard = lazy(() =>
+  import("@/components/crm/ImportLeadsWizard").then((m) => ({ default: m.ImportLeadsWizard })),
+);
 import { AutoAssignControls } from "@/components/crm/AutoAssignControls";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgents, useCrmSession } from "@/hooks/use-crm-session";
@@ -209,7 +212,8 @@ function DailyLeads() {
   const { data: companyRecord } = useQuery({
     queryKey: ["company-auto-assign-status", companyId],
     enabled: Boolean(companyId),
-    refetchInterval: 3000,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       const { data } = await supabase
         .from("companies")
@@ -300,13 +304,33 @@ function DailyLeads() {
     }
   };
 
-  // Counts come from head-only count queries so folders with 10,000+ leads stay instant.
+  // Counts come from a single indexed DB RPC so folders with 10,000+ leads load in 1 round-trip.
   const { data: folderStats = { total: 0, assigned: 0, unassigned: 0, called: 0, pending: 0, highWaiting: 0, medWaiting: 0, lowWaiting: 0 } } = useQuery({
     queryKey: ["daily-lead-stats", companyId, folderDate],
     enabled: Boolean(companyId) && isAdmin,
-    refetchInterval: 5000,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       try {
+        /* eslint-disable @typescript-eslint/no-explicit-any */
+        const { data, error } = await (supabase.rpc as any)("get_daily_folder_stats", {
+          p_company_id: companyId!,
+          p_folder_date: folderDate,
+        });
+        if (!error && Array.isArray(data) && data[0]) {
+          const r = data[0];
+          return {
+            total: Number(r.total ?? 0),
+            assigned: Number(r.assigned ?? 0),
+            unassigned: Number(r.unassigned ?? 0),
+            called: Number(r.called ?? 0),
+            pending: Number(r.pending ?? 0),
+            highWaiting: Number(r.high_waiting ?? 0),
+            medWaiting: Number(r.med_waiting ?? 0),
+            lowWaiting: Number(r.low_waiting ?? 0),
+          };
+        }
+        // Fallback if RPC not yet deployed
         const base = () => supabase.from("leads").select("id", { count: "exact", head: true })
           .eq("company_id", companyId!).eq("folder_date", folderDate);
         const unassignedBase = () => base().is("assigned_to", null).eq("status", "New");
@@ -593,14 +617,18 @@ function DailyLeads() {
         }}
       />
 
-      <ImportLeadsWizard
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        companyId={companyId}
-        userId={session?.userId ?? null}
-        folderDate={folderDate}
-        onViewImported={() => { setUnassignedOnly(true); setSelected(new Set()); }}
-      />
+      {importOpen && (
+        <Suspense fallback={null}>
+          <ImportLeadsWizard
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            companyId={companyId}
+            userId={session?.userId ?? null}
+            folderDate={folderDate}
+            onViewImported={() => { setUnassignedOnly(true); setSelected(new Set()); }}
+          />
+        </Suspense>
+      )}
 
       <CreateLeadDialog
         open={createLeadOpen}

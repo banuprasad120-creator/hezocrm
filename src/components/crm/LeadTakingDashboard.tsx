@@ -42,18 +42,19 @@ export function LeadTakingDashboard({ companyId, defaultFolderDate }: LeadTaking
   const [selectedAgentLogs, setSelectedAgentLogs] = useState<{ id: string; name: string } | null>(null);
   const [logActionFilter, setLogActionFilter] = useState<string>("all");
 
-  // Fetch folders for filter dropdown
+  // Fetch folders for filter dropdown using aggregated view (avoids scanning 38k+ lead rows)
   const { data: folderOptions = [] } = useQuery({
     queryKey: ["lead-taking-folders", companyId],
     enabled: Boolean(companyId),
+    staleTime: 60_000,
     queryFn: async () => {
-      /* eslint-disable @typescript-eslint/no-explicit-any */
-      const { data } = await (supabase.from as any)("leads")
+      const { data } = await supabase
+        .from("lead_folder_counts")
         .select("folder_date")
         .eq("company_id", companyId)
-        .order("folder_date", { ascending: false });
-      const unique = [...new Set((data ?? []).map((d: any) => d.folder_date).filter(Boolean))] as string[];
-      return unique;
+        .order("folder_date", { ascending: false })
+        .limit(60);
+      return (data ?? []).map((d) => d.folder_date).filter(Boolean) as string[];
     },
   });
 
@@ -65,7 +66,8 @@ export function LeadTakingDashboard({ companyId, defaultFolderDate }: LeadTaking
   } = useQuery({
     queryKey: ["lead-taking-summary", companyId, folderFilter, employeeFilter, dateFilter],
     enabled: Boolean(companyId),
-    refetchInterval: 10_000, // Real-time poll every 10 seconds
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     queryFn: () =>
       fetchLeadTakingSummary({
         companyId,

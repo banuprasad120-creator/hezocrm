@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderKanban, FolderPlus, Loader2, Trash2, Upload, Users2 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,11 +9,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ImportLeadsWizard } from "@/components/crm/ImportLeadsWizard";
 import { supabase } from "@/integrations/supabase/client";
 import { useCrmSession } from "@/hooks/use-crm-session";
 import { CONTACTED_STATUSES, todayISO } from "@/lib/crm";
 import { deleteFolderServerFn } from "@/lib/crm.functions";
+
+const ImportLeadsWizard = lazy(() =>
+  import("@/components/crm/ImportLeadsWizard").then((m) => ({ default: m.ImportLeadsWizard })),
+);
 
 export const Route = createFileRoute("/_app/folders")({
   head: () => ({
@@ -63,6 +66,20 @@ function FoldersPage() {
     queryKey: ["folder-overview", companyId],
     enabled: Boolean(companyId) && isAdmin,
     queryFn: async () => {
+      /* eslint-disable @typescript-eslint/no-explicit-any */
+      const { data: rpcData, error: rpcErr } = await (supabase.rpc as any)("get_folder_overview", {
+        p_company_id: companyId!,
+        p_limit: 24,
+      });
+      if (!rpcErr && Array.isArray(rpcData)) {
+        return rpcData.map((r: any) => ({
+          date: r.folder_date as string,
+          count: Number(r.lead_count ?? 0),
+          assigned: Number(r.assigned_count ?? 0),
+          called: Number(r.called_count ?? 0),
+        }));
+      }
+
       const { data, error } = await supabase
         .from("lead_folder_counts")
         .select("folder_date, lead_count")
@@ -266,14 +283,18 @@ function FoldersPage() {
         </DialogContent>
       </Dialog>
 
-      <ImportLeadsWizard
-        open={Boolean(importDate)}
-        onOpenChange={(v) => { if (!v) { setImportDate(null); qc.invalidateQueries({ queryKey: ["folder-overview"] }); } }}
-        companyId={companyId}
-        userId={session?.userId ?? null}
-        folderDate={importDate ?? todayISO()}
-        onViewImported={() => { if (importDate) openFolder(importDate); }}
-      />
+      {Boolean(importDate) && (
+        <Suspense fallback={null}>
+          <ImportLeadsWizard
+            open={Boolean(importDate)}
+            onOpenChange={(v) => { if (!v) { setImportDate(null); qc.invalidateQueries({ queryKey: ["folder-overview"] }); } }}
+            companyId={companyId}
+            userId={session?.userId ?? null}
+            folderDate={importDate ?? todayISO()}
+            onViewImported={() => { if (importDate) openFolder(importDate); }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

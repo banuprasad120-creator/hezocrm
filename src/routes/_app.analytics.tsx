@@ -75,11 +75,13 @@ function AnalyticsPage() {
       const [callsRes, leadsRes] = await Promise.all([
         supabase.from("call_history")
           .select("called_at, call_result, employee_id")
+          .eq("company_id", companyId!)
           .gte("called_at", fromTs)
           .order("called_at", { ascending: true })
           .limit(20000),
         supabase.from("leads")
           .select("status, folder_date")
+          .eq("company_id", companyId!)
           .gte("folder_date", fromDate)
           .limit(20000),
       ]);
@@ -134,12 +136,12 @@ function AnalyticsPage() {
 
       const { data, error } = await supabase
         .from("call_history")
-        .select("id, called_at, call_result, customer_response, status, notes, employee_id, lead_id, leads(*)")
+        .select("id, called_at, call_result, customer_response, status, notes, employee_id, lead_id, leads(id, customer_name, mobile, loan_type, loan_amount, notes, city, status)")
         .eq("company_id", companyId!)
         .eq("call_result", "Connected")
         .gte("called_at", fromTs)
         .order("called_at", { ascending: false })
-        .limit(1000);
+        .limit(300);
 
       if (error) throw error;
       return (data ?? []) as unknown as CallHistoryItem[];
