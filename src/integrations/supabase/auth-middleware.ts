@@ -3,6 +3,7 @@ import { createMiddleware } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
+import { normalizeSupabaseKey, normalizeSupabaseUrl } from './env'
 
 
 
@@ -33,8 +34,14 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
     
-    const SUPABASE_URL = process.env['SUPABASE_URL'] || process.env['VITE_SUPABASE_URL'] || 'https://hdyjrdaxvdnrxmzfpvdf.supabase.co';
-    const SUPABASE_PUBLISHABLE_KEY = process.env['SUPABASE_PUBLISHABLE_KEY'] || process.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || 'sb_publishable_Fn4xs69lWr338uOqhRx-kg_T1q7XABA';
+    const SUPABASE_URL = normalizeSupabaseUrl(
+      process.env['SUPABASE_URL'] || process.env['VITE_SUPABASE_URL'],
+      'https://hdyjrdaxvdnrxmzfpvdf.supabase.co',
+    );
+    const SUPABASE_PUBLISHABLE_KEY = normalizeSupabaseKey(
+      process.env['SUPABASE_PUBLISHABLE_KEY'] || process.env['VITE_SUPABASE_PUBLISHABLE_KEY'],
+      'sb_publishable_Fn4xs69lWr338uOqhRx-kg_T1q7XABA',
+    );
 
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
       const missing = [
